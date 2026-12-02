@@ -77,6 +77,9 @@ if [ -n "$apksigner" ]; then
     die "the APK is signed by ${signer:-an unknown key}, not the cars' key $SIGNER: build it on the machine with that ~/.android/debug.keystore"
   fi
   echo "release: signed with the cars' key"
+elif [ -n "${CI:-}" ]; then
+  restore
+  die "no apksigner in the Android SDK's build-tools, so the signing key can't be checked: not publishing from CI unchecked"
 else
   echo "release: note: no apksigner in the Android SDK's build-tools, so the signing key wasn't checked"
 fi
