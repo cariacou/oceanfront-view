@@ -1,0 +1,109 @@
+# Builds and publishes a release of the Android app, signed with the key the cars' installs already have, so a
+# release updates through the app's own Software sheet (AppUpdater) whoever cut it.
+#
+# Two ways in:
+#   - Actions > Release > Run workflow (on master), with the bump: runs tools/release.sh --publish here, which bumps
+#     versionName/versionCode, tests, builds, commits "Oceanscape vX.Y", tags vX.Y, pushes both and creates the
+#     GitHub release with oceanscape-vX.Y.apk attached.
+#   - Pushing a v* tag (after tools/release.sh without --publish, anywhere): builds that tag and creates its release.
+#
+# The signing key is the repository secret RELEASE_KEYSTORE_BASE64: the base64 of the debug.keystore the existing
+# releases were signed with (passwords android/android, alias androiddebugkey: Android's debug-keystore defaults).
+# It becomes this runner's ~/.android/debug.keystore, which release builds sign with (app/build.gradle.kts), and the
+# APK's signer is checked against SIGNER in tools/release.sh before anything is published.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'minor (1.6 -> 1.7), patch (1.6.5 -> 1.6.6), major, or a version like 1.7'
+        required: true
+        default: patch
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only from master or a v* tag
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master'
+        run: |
+          echo "::error::run the release from master, not ${GITHUB_REF#refs/heads/}"
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the tags, so tools/release.sh can see a version is taken
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install the release signing key
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "::error::the repository has no RELEASE_KEYSTORE_BASE64 secret: without it the APK would be signed by a throwaway key and couldn't update the cars' installs"
+            exit 1
+          fi
+          mkdir -p ~/.android
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+          chmod 600 ~/.android/debug.keystore
+
+      - name: Release (bump, test, build, commit, tag, publish)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ inputs.bump }}
+        run: |
+          # the release commit is in the name of whoever ran the workflow
+          git config user.name "$GITHUB_ACTOR"
+          git config user.email "${GITHUB_ACTOR_ID}+${GITHUB_ACTOR}@users.noreply.github.com"
+          tools/release.sh "$BUMP" --publish
+
+      - name: Release the pushed tag (test, build, publish)
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gradle_file=android/app/build.gradle.kts
+          name=$(sed -nE 's/^ *versionName = "([^"]+)".*/\1/p' "$gradle_file")
+          if [ "v$name" != "$TAG" ]; then
+            echo "::error::the tag is $TAG but versionName in $gradle_file is $name: the app would never see it as an update (bump it with tools/release.sh)"
+            exit 1
+          fi
+          npm test --silent
+          (cd android && ./gradlew --quiet testDebugUnitTest assembleRelease)
+          apk="android/app/build/outputs/apk/release/oceanscape-$TAG.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$apk"
+          want=$(sed -nE 's/^SIGNER=([0-9a-f]+).*/\1/p' tools/release.sh)
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          signer=$("$apksigner" verify --print-certs "$apk" | sed -nE 's/.*certificate SHA-256 digest: //p' | head -1)
+          if [ "$signer" != "$want" ]; then
+            echo "::error::the APK is signed by ${signer:-an unknown key}, not the cars' key $want: RELEASE_KEYSTORE_BASE64 holds the wrong keystore"
+            exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$apk" --clobber
+          else
+            gh release create "$TAG" "$apk" --title "Oceanscape $TAG" --generate-notes --verify-tag
+          fi

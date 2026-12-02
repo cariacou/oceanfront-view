@@ -235,6 +235,15 @@ tools/release.sh patch           # 1.1 -> 1.1.1 (or major, or a version: tools/r
 tools/release.sh --publish       # ...then push the commit and the tag and create the GitHub release with the APK (gh)
 ```
 
+Or let GitHub do all of it, so it doesn't matter who cuts the release or on which machine: *Actions →
+Release → Run workflow* on master, with the bump (`patch`, `minor`, `major` or a version), runs
+`tools/release.sh <bump> --publish` there (`.github/workflows/release.yml`), the commit in the name of
+whoever ran it. Pushing a `v*` tag (from `tools/release.sh` without `--publish`) builds and publishes
+that tag the same way, after checking the tag matches `versionName`. Both sign with the cars' key from
+the repository secret `RELEASE_KEYSTORE_BASE64` (the base64 of that `debug.keystore`:
+`base64 -i ~/.android/debug.keystore | pbcopy` on the Mac that has it) and refuse to publish an APK
+whose signer isn't `SIGNER`.
+
 It wants a clean checkout, puts the version back if the tests or the build fail, and names the APK
 `app/build/outputs/apk/release/oceanscape-v<version>.apk`. Without `--publish` it prints the
 push and `gh release create` commands to run.
