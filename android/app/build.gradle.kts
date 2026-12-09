@@ -43,8 +43,8 @@ android {
         applicationId = "ai.sunnypilot.webhud"
         minSdk = 26
         targetSdk = 36
-        versionCode = 19
-        versionName = "1.7"
+        versionCode = 20
+        versionName = "1.7.1"
     }
 
     buildTypes {
