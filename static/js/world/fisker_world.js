@@ -271,6 +271,8 @@ export class FiskerWorld {
       handsOnRequest: s.enum('ADAS_LaneCenteringHandsOnRew'),
       hodWarning: s.enum('ADAS_HOD_HandsOnWarnReq'),
       hod: s.enum('ADAS_HODSts'),
+      // the wheel's capacitive hands-on sensor (0x387, ~5 Hz): 1 hands on, 2 hands off, 0 unavailable, 3 error
+      handsOnWheel: s.enum('HOD_Detection'),
       haptic: s.i('ADAS_LatCtrl_HapticReq'),
       turnLampRequest: { left: s.i('ADAS_LatCtrl_LeTurnLampReq'), right: s.i('ADAS_LatCtrl_RiTurnLampReq') },
       isa: s.enum('ADAS_ISASts'),
