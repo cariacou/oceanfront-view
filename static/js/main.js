@@ -29,7 +29,7 @@ const DEFAULTS = {
   showTracks: true, showRadar: false, radarAllTracks: false, showLowConf: false, showObjectStats: false, objectMode: 'world',
   laneHeadingSign: 1, laneCurvatureSign: 1, objectHeadingSign: 1, laneConfThreshold: LANE_CONF_THRESHOLD,
   showFps: true, renderScale: 'auto', showMusic: true, showNav: true, demoInfotainment: false, demoCarState: false, carDemo: false,
-  calibration: true, mapPrefetchKm: 25, mapSource: 'auto', osKey: '', osCap: 5000, positionSource: 'car', systemBars: false, roadcam: 'mirror', groundStyle: 'perforated',
+  calibration: true, mapPrefetchKm: 25, mapSource: 'auto', osKey: '', osCap: 5000, positionSource: 'car', systemBars: false, roadcam: 'mirror', groundStyle: 'perforated', egoSurface: 'auto',
   layout: 'auto', drum: false, driverSide: 'auto',
 };
 
