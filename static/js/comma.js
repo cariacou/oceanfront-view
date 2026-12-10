@@ -208,6 +208,7 @@ export class CommaPanel {
       const i = this.info;
       if (!i) { sec.append(el('p.desc', this.infoError ? `Couldn't read the comma: ${this.infoError}` : 'Reading…')); return; }
       const p = i.params || {}, g = i.git || {};
+      const temp = i.deviceState && i.deviceState.maxTempC != null ? i.deviceState.maxTempC : i.maxThermalC;
       sec.append(el('div.kv',
         el('span', this.Pilot), el('span', `${i.running ? 'running' : 'stopped'}${p.Version ? ' · ' + p.Version : ''}`),
         el('span', 'Install'), el('span', `${g.branch || '?'} @ ${g.commit || '?'}${g.dirty ? ' (modified)' : ''}`),
@@ -215,7 +216,8 @@ export class CommaPanel {
         el('span', 'AGNOS'), el('span', i.agnos || '—'),
         el('span', 'Dongle'), el('span', p.DongleId || '—'),
         el('span', 'Uptime'), el('span', i.uptime != null ? fmtTime(i.uptime) : '—'),
-        el('span', 'Temperature'), el('span', i.maxThermalC != null ? `${i.maxThermalC} °C` : '—'),
+        // openpilot's own reading (deviceState.maxTempC, its CPU/GPU/memory zones), else the hottest real thermal zone
+        el('span', 'Temperature'), el('span', temp != null ? `${temp} °C` : '—'),
         el('span', 'Disk'), el('span', i.disk ? `${i.disk.freeGB} GB free of ${i.disk.totalGB}` : '—'),
         el('span', 'Memory'), el('span', i.memory ? `${i.memory.availableMB} MB free of ${i.memory.totalMB}` : '—'),
       ));
