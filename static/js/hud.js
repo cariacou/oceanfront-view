@@ -85,6 +85,7 @@ export class Hud {
     this.unit = $('#speed-unit');
     this.latIcon = $('#lat-icon');
     this.latIcon.innerHTML = iconSvg('wheel');
+    this.latHands = null;   // the wheel sensor's last reading drawn on the lat icon (true: hands on)
     this.setspeed = $('#setspeed');
     this.setspeedVal = $('#setspeed-val');
     this.gap = $('#gap');
@@ -226,6 +227,14 @@ export class Hud {
     else if (!cc && f && f.vehicle && f.vehicle.epsLatCtrl && f.vehicle.epsLatCtrl.v === 2) { latCls = 'active'; latText = 'Steering'; }   // the car's own buses: the EPS is being steered
     else if ((mads && mads.available) || (ss && ss.engageable) || (!cc && f && f.vehicle && f.vehicle.epsLatCtrl && f.vehicle.epsLatCtrl.v === 1)) latCls = 'available';
     setClassName(this.latIcon, 'assist-icon ' + latCls);
+    // the wheel sensor: hands drawn on the wheel while it feels them; the plain wheel with them off or no reading
+    const hod = f && f.assist && f.assist.handsOnWheel;
+    const hands = !!(hod && hod.v === 1);
+    if (hands !== this.latHands) {
+      this.latHands = hands;
+      this.latIcon.innerHTML = iconSvg(hands ? 'wheelHands' : 'wheel');
+      this.latIcon.title = hands ? 'Steering assist (MADS) · hands on the wheel' : 'Steering assist (MADS)';
+    }
 
     // ACC set speed: Fisker ADAS (cluster unit) first, then openpilot's cruise state
     const acc = f && f.acc;
