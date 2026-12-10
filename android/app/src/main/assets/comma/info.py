@@ -114,11 +114,15 @@ try:
   out["memory"] = {"totalMB": mem["MemTotal"] // 1024, "availableMB": mem.get("MemAvailable", 0) // 1024}
   st = os.statvfs("/data")
   out["disk"] = {"totalGB": round(st.f_blocks * st.f_frsize / 1e9, 1), "freeGB": round(st.f_bavail * st.f_frsize / 1e9, 1)}
+  # the hottest real thermal zone, for when openpilot's deviceState isn't there. Some zones report a fixed 125 C
+  # (a sensor that is off or not fitted), which made this read 125 C all the time, so leave out what no live part reads.
   temps = []
   for z in sorted(os.listdir("/sys/class/thermal")):
     try:
       with open(f"/sys/class/thermal/{z}/temp") as f:
-        temps.append(int(f.read()) / 1000)
+        t = int(f.read()) / 1000
+      if -40 < t < 120:
+        temps.append(t)
     except (OSError, ValueError):
       pass
   if temps:

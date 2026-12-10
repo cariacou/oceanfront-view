@@ -13,6 +13,7 @@
 // Long actions are jobs on the app: their output streams into a card at the top of the tab, and they carry on
 // when the tab is closed. Anything that disturbs openpilot asks first, and the app refuses it while the car moves.
 import { el, fmtBytes, fmtTime, setText } from './util.js';
+import { DEFAULT_OVERLAYS } from './roadcam_geom.js';
 
 const SECTIONS = [['overview', 'Overview'], ['log', 'Log'], ['procs', 'Processes'], ['routes', 'Routes'], ['updates', 'Updates'], ['debug', 'Debug']];
 const LOG_MS = 1500, PROCS_MS = 5000, STATUS_MS = 5000, JOB_MS = 700;
@@ -198,6 +199,24 @@ export class CommaPanel {
         this.jobButton('Restart', 'restart', {}, `Restart ${this.pilot}?`, !ok),
         this.jobButton('Reboot', 'reboot', {}, 'Reboot the comma?', !ok, '.danger'))));
     if (ok) this.summary(c);
+    this.overlays(c);
+  }
+
+  /** What the camera view's Road and Wide styles draw over the picture (Mirror stays as the comma 4 draws it). */
+  overlays(c) {
+    const items = [
+      ['lanes', 'Lane lines', 'The model\'s lane lines, brighter the surer it is'],
+      ['edges', 'Road edges', 'The model\'s road edges, in red'],
+      ['path', 'Planned path', 'The path openpilot plans to drive'],
+      ['lead', 'Lead car', 'The chevron under the car openpilot follows (its model and the radar), whether or not it controls the speed'],
+      ['objects', 'Detected objects', 'A box on each car, truck, bike or person the HUD\'s world model sees (the car\'s radar and ADAS ' +
+        'camera and the comma, fused), as the 3D view draws them: red for an emergency-braking threat, amber for the blind spot'],
+    ];
+    const on = { ...DEFAULT_OVERLAYS, ...(this.app.settings.camOverlays || {}) };
+    c.append(el('div.section', el('h3', 'Camera view overlays'),
+      el('p.desc', 'What the Road and Wide camera views draw over the picture. Mirror shows the comma 4\'s own screen as it is.'),
+      el('div.rows', items.map(([k, t, d]) => el('div.row', el('div.lbl', el('b', t), el('small', d)),
+        this.app.switch(on[k], v => { on[k] = v; this.app.setSetting('camOverlays', { ...on }); }))))));
   }
 
   /** Version, install and device at a glance (from info.py). */
@@ -208,6 +227,7 @@ export class CommaPanel {
       const i = this.info;
       if (!i) { sec.append(el('p.desc', this.infoError ? `Couldn't read the comma: ${this.infoError}` : 'Reading…')); return; }
       const p = i.params || {}, g = i.git || {};
+      const temp = i.deviceState && i.deviceState.maxTempC != null ? i.deviceState.maxTempC : i.maxThermalC;
       sec.append(el('div.kv',
         el('span', this.Pilot), el('span', `${i.running ? 'running' : 'stopped'}${p.Version ? ' · ' + p.Version : ''}`),
         el('span', 'Install'), el('span', `${g.branch || '?'} @ ${g.commit || '?'}${g.dirty ? ' (modified)' : ''}`),
@@ -215,7 +235,8 @@ export class CommaPanel {
         el('span', 'AGNOS'), el('span', i.agnos || '—'),
         el('span', 'Dongle'), el('span', p.DongleId || '—'),
         el('span', 'Uptime'), el('span', i.uptime != null ? fmtTime(i.uptime) : '—'),
-        el('span', 'Temperature'), el('span', i.maxThermalC != null ? `${i.maxThermalC} °C` : '—'),
+        // openpilot's own reading (deviceState.maxTempC, its CPU/GPU/memory zones), else the hottest real thermal zone
+        el('span', 'Temperature'), el('span', temp != null ? `${temp} °C` : '—'),
         el('span', 'Disk'), el('span', i.disk ? `${i.disk.freeGB} GB free of ${i.disk.totalGB}` : '—'),
         el('span', 'Memory'), el('span', i.memory ? `${i.memory.availableMB} MB free of ${i.memory.totalMB}` : '—'),
       ));

@@ -68,6 +68,12 @@ export function fitStream(width, height, vw, vh, M = null, zoom = 1) {
   };
 }
 
+// What the Road and Wide views draw over the picture (Settings > comma > Camera view overlays; settings.camOverlays)
+export const DEFAULT_OVERLAYS = { lanes: true, edges: true, path: true, lead: true, objects: true };
+
+// The comma camera (openpilot's model frame) sits this far behind the front bumper (world_model.js modelXOffset)
+export const CAMERA_BEHIND_BUMPER = 1.6;   // m
+
 /** A projector from the car frame (x forward, y right, z down) to the screen, for a stream fitted by `fit`. */
 export function projector(M, fit) {
   return (x, y, z) => {

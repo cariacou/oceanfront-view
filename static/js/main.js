@@ -29,7 +29,8 @@ const DEFAULTS = {
   showTracks: true, showRadar: false, radarAllTracks: false, showLowConf: false, showObjectStats: false, objectMode: 'world',
   laneHeadingSign: 1, laneCurvatureSign: 1, objectHeadingSign: 1, laneConfThreshold: LANE_CONF_THRESHOLD,
   showFps: true, renderScale: 'auto', showMusic: true, showNav: true, demoInfotainment: false, demoCarState: false, carDemo: false,
-  calibration: true, mapPrefetchKm: 25, mapSource: 'auto', osKey: '', osCap: 5000, positionSource: 'car', systemBars: false, roadcam: 'mirror', groundStyle: 'perforated',
+  calibration: true, mapPrefetchKm: 25, mapSource: 'auto', osKey: '', osCap: 5000, positionSource: 'car', systemBars: false, roadcam: 'mirror', groundStyle: 'perforated', egoSurface: 'auto',
+  camOverlays: { lanes: true, edges: true, path: true, lead: true, objects: true },
   layout: 'auto', drum: false, driverSide: 'auto',
 };
 
@@ -528,9 +529,9 @@ class App {
     };
     btn.addEventListener('click', () => showDock(panel.classList.contains('hidden')));
     panel.addEventListener('pointerdown', later);
-    // the camera views live in a menu behind the camera button
+    // the 3D view's angles live in a menu behind the cube button (a camera icon was taken for the comma's live camera)
     const menu = $('#viewmenu'), cam = $('#btn-camera');
-    cam.innerHTML = iconSvg('camera');
+    cam.innerHTML = iconSvg('view3d');
     const showMenu = (on) => {
       setClass(menu, 'hidden', !on);
       setClass(cam, 'on', on);

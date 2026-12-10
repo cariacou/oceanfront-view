@@ -7,7 +7,7 @@
 // here too, onto each frame from the model output computed from that frame (roadcam_geom.js has the maths).
 import { $, iconSvg, setClass, setText } from './util.js';
 import {
-  CAMERAS, LINE_HALF_WIDTH, MICI, PATH_HALF_WIDTH, ZOOM, accelColor, avcCodec, fitStream, indexAt, leadChevron,
+  CAMERAS, CAMERA_BEHIND_BUMPER, DEFAULT_OVERLAYS, LINE_HALF_WIDTH, MICI, PATH_HALF_WIDTH, ZOOM, accelColor, avcCodec, fitStream, indexAt, leadChevron,
   lineRibbon, modelFor, parseFrame, pathDistance, projector,
 } from './roadcam_geom.js';
 import { CommaScreen } from './commaui.js';
@@ -463,21 +463,23 @@ export class RoadCam {
       ctx.fillStyle = style;
       ctx.fill();
     };
+    const show = { ...DEFAULT_OVERLAYS, ...(this.app.settings?.camOverlays || {}) };
     const path = m.path || [];
     if (!path.length) return;
     const reach = pathDistance(path, null);
-    (m.lanes || []).forEach((line, i) => {
+    if (show.objects) this.drawObjects(ctx, path, m.pathZ || 0, project);
+    if (show.lanes) (m.lanes || []).forEach((line, i) => {
       const p = m.laneProbs?.[i] ?? 0;
       fill(lineRibbon(line, LINE_HALF_WIDTH * p, 0, reach, project), `rgba(255,255,255,${Math.min(0.7, Math.max(0, p))})`);
     });
-    (m.edges || []).forEach((line, i) => {
+    if (show.edges) (m.edges || []).forEach((line, i) => {
       const a = Math.min(1, Math.max(0, 1 - (m.edgeStds?.[i] ?? 1)));
       fill(lineRibbon(line, LINE_HALF_WIDTH, 0, reach, project), `rgba(255,0,0,${a})`);
     });
 
     const lead = m.leads?.[0] || null;
     const ribbon = lineRibbon(path, PATH_HALF_WIDTH, m.pathZ || 0, pathDistance(path, lead), project);
-    if (ribbon.length >= 3) {
+    if (show.path && ribbon.length >= 3) {
       const ys = ribbon.map(p => p[1]);
       const bottom = Math.min(vh, Math.max(...ys)), top = Math.max(0, Math.min(...ys));
       const g = ctx.createLinearGradient(0, bottom, 0, top);
@@ -497,7 +499,8 @@ export class RoadCam {
       fill(ribbon, g);
     }
 
-    if (m.longControl) {
+    // the comma screen draws the lead only when openpilot controls the speed; here it's the overlay setting
+    if (show.lead) {
       for (const ld of m.leads || []) {
         const i = indexAt(path, ld.d);
         const z = (path[i]?.[2] || 0) + (m.pathZ || 0);
@@ -509,4 +512,61 @@ export class RoadCam {
       }
     }
   }
+
+  /**
+   * The world model's objects (the car's radar and ADAS camera and the comma, fused) as boxes on the picture: the
+   * object's near face from the ground to its height, shown from the confidence the 3D view draws them at. They are
+   * the latest fused estimate, a frame or two newer than the picture, so a box can lead its car slightly.
+   */
+  drawObjects(ctx, path, pathZ, project) {
+    const objs = this.app.state?.objects;
+    if (!Array.isArray(objs) || !objs.length) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.font = `600 ${Math.round(11 * dpr)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    // drawn far to near, so a near car's box sits over the ones behind it
+    for (const o of [...objs].sort((a, b) => b.x - a.x)) {
+      if (!(o.conf >= OBJECT_CONF) || o.x < 1 || o.x > OBJECT_RANGE) continue;
+      const d = o.x + CAMERA_BEHIND_BUMPER, y = -o.y;   // to the model frame: from the camera, y right
+      const i = indexAt(path, d);
+      const ground = (path[i]?.[2] || 0) + pathZ;       // z down: the road under it, as the path has it
+      const cls = OBJECT_SIZE[o.cls] ? o.cls : o.speed > 3 ? 'car' : 'unknown';   // as the 3D view classes it (scene.js worldKind)
+      const size = OBJECT_SIZE[cls];
+      const w = o.w > 0.2 ? o.w : size[0], h = o.h > 0.2 ? o.h : size[1];
+      const corners = [[y - w / 2, ground], [y + w / 2, ground], [y + w / 2, ground - h], [y - w / 2, ground - h]].map(([yy, z]) => project(d, yy, z));
+      if (corners.some(p => !p)) continue;
+      const xs = corners.map(p => p[0]), ys = corners.map(p => p[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      if (x1 - x0 < 3) continue;
+      const flags = new Set(o.sources.flatMap(s => s.flags || []));
+      const color = ['aeb', 'raeb'].some(f => flags.has(f)) ? '255,59,48' : ['bsd', 'dow', 'bacm', 'elka'].some(f => flags.has(f)) ? '255,176,32'
+        : OBJECT_COLOR[cls] || OBJECT_COLOR.unknown;
+      const alpha = Math.min(1, 0.35 + (o.conf - OBJECT_CONF) / (1 - OBJECT_CONF));
+      const r = Math.min(8 * dpr, (x1 - x0) / 6);
+      ctx.lineWidth = Math.max(1.5, Math.min(3, (x1 - x0) / 60)) * dpr;
+      ctx.strokeStyle = `rgba(${color},${0.9 * alpha})`;
+      ctx.fillStyle = `rgba(${color},${0.12 * alpha})`;
+      ctx.beginPath();
+      ctx.roundRect(x0, y0, x1 - x0, y1 - y0, r);
+      ctx.fill();
+      ctx.stroke();
+      if (x1 - x0 > 26 * dpr) {
+        ctx.fillStyle = `rgba(255,255,255,${0.9 * alpha})`;
+        ctx.fillText(`${Math.round(o.x)} m`, (x0 + x1) / 2, y0 - 2 * dpr);
+      }
+    }
+    ctx.restore();
+  }
 }
+
+const OBJECT_CONF = 0.35;      // the 3D view draws objects from this confidence (scene.js CONF_HIDE)
+const OBJECT_RANGE = 150;      // m ahead
+// width and height when the object list doesn't give them, by class (m; scene.js WORLD_DIMS)
+const OBJECT_SIZE = { car: [1.9, 1.6], truck: [2.5, 3.0], motorcycle: [0.8, 1.5], bicycle: [0.6, 1.6], pedestrian: [0.5, 1.75],
+  animal: [0.5, 0.9], small: [0.45, 0.75], large: [2.0, 2.0], unknown: [0.6, 1.0] };
+// box colors: vehicles blue, big vehicles violet, people and two-wheelers green, the rest grey
+const OBJECT_COLOR = { car: '90,200,250', truck: '175,130,255', large: '175,130,255', motorcycle: '100,230,140',
+  bicycle: '100,230,140', pedestrian: '100,230,140', animal: '100,230,140', small: '200,200,200', unknown: '200,200,200' };

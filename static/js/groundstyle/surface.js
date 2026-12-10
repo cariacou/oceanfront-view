@@ -329,8 +329,11 @@ export class GroundSurface {
   // Each frame while a style is on, after the objects and the car have moved and before the render.
   update(profile, lines) {
     const sc = this.sc, U = this.uniforms;
-    // the car controls show the real car; otherwise ours is part of the surface once its height map exists
-    const real = !!sc.studio || sc.cutaway.awake || !this.egoReady;
+    // the car controls show the real car; otherwise ours is part of the surface once its height map exists, unless
+    // Display > Your car says to show the model on top: always, or (auto) while a door, window or light on it is
+    // moving or open, which the draped shape can't show
+    const mode = sc.settings.egoSurface || 'auto';
+    const real = !!sc.studio || !this.egoReady || mode === 'model' || (mode === 'auto' && sc.cutaway.awake);
     sc.ego.visible = real;
     sc.ground.visible = false;
     U.uEgoOn.value = this.egoReady && !real ? 1 : 0;

@@ -417,6 +417,11 @@ export class Settings {
         'every car (yours included) push up from below, like a blanket. ' + GROUND_STYLES.map(g => g.blurb).filter(Boolean).join(' ') +
         ' Opening the car controls shows the real car.'),
       this.app.segmented(GROUND_STYLES.map(g => [g.id, g.label]), s.groundStyle || 'perforated', v => set('groundStyle', v))));
+    body.append(el('div.section', el('h3', 'Your car'),
+      el('p.desc', 'With a ground style on, how your own car shows. Draped: the surface lies over it like a blanket, as it does over ' +
+        'the other cars. Model: your car\'s own 3D model sits on top of the surface. Auto: draped, but the model while a door, window, ' +
+        'light or anything else on the car is open or moving, so you can see it. The car controls always show the model.'),
+      this.app.segmented([['auto', 'Auto'], ['draped', 'Draped'], ['model', 'Model']], s.egoSurface || 'auto', v => set('egoSurface', v))));
     body.append(el('div.section', el('h3', 'Speed units'),
       this.app.segmented([['auto', 'Follow cluster'], ['mph', 'mph'], ['kmh', 'km/h']], s.units, v => set('units', v))));
     // the country the car is in sets the side of the road, the sign units and the sign (region.js); each can be
