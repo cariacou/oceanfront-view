@@ -528,9 +528,9 @@ class App {
     };
     btn.addEventListener('click', () => showDock(panel.classList.contains('hidden')));
     panel.addEventListener('pointerdown', later);
-    // the camera views live in a menu behind the camera button
+    // the 3D view's angles live in a menu behind the cube button (a camera icon was taken for the comma's live camera)
     const menu = $('#viewmenu'), cam = $('#btn-camera');
-    cam.innerHTML = iconSvg('camera');
+    cam.innerHTML = iconSvg('view3d');
     const showMenu = (on) => {
       setClass(menu, 'hidden', !on);
       setClass(cam, 'on', on);
